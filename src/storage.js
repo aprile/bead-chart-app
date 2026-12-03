@@ -79,6 +79,7 @@ export function isValidChart(chart) {
     typeof chart.id === 'string' &&
     chart.version === CHART_VERSION &&
     typeof chart.name === 'string' &&
+    (chart.notes === undefined || typeof chart.notes === 'string') &&
     isStitch(chart.stitch) &&
     (chart.backgroundBead === null || typeof chart.backgroundBead === 'string') &&
     Object.hasOwn(BEAD_SIZES, chart.beadSize) &&

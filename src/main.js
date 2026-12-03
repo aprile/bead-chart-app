@@ -46,6 +46,7 @@ const undoButton = document.querySelector('#undo-button');
 const redoButton = document.querySelector('#redo-button');
 const clearButton = document.querySelector('#clear-button');
 const nameInput = document.querySelector('#chart-name');
+const notesInput = document.querySelector('#chart-notes');
 const saveStatus = document.querySelector('#save-status');
 const missingNote = document.querySelector('#missing-note');
 const missingText = document.querySelector('#missing-text');
@@ -232,6 +233,7 @@ function showOpenChart() {
   const current = chart.getChart();
   panel.showChart(current);
   nameInput.value = current.name;
+  notesInput.value = current.notes ?? '';
   chartView.scrollToStart(); // a different chart starts at the top left
   redraw();
   progress.reveal(); // working: show the row I'm on instead
@@ -250,6 +252,7 @@ function startNewChart() {
   const settings = panel.readSettings() ?? chart.getChart();
   chart.newChart(settings);
   saveCurrentChart();
+  workMode.setMode('draw'); // a new chart is empty: there's nothing to work from yet
   showOpenChart();
 }
 
@@ -354,6 +357,7 @@ setupChartMenu(document.querySelector('#chart-menu'), {
 });
 
 nameInput.addEventListener('input', () => chart.renameChart(nameInput.value));
+notesInput.addEventListener('input', () => chart.setNotes(notesInput.value)); // autosave saves it
 nameInput.addEventListener('change', () => {
   // An empty name goes back to "Untitled chart" when you leave the box.
   if (!nameInput.value.trim()) {
@@ -463,6 +467,7 @@ const chartsScreen = setupChartsScreen(document.querySelector('#charts-view'), {
   },
   afterDeleteOpenChart: openNextChart,
   newChart: startNewChart,
+  importChart: () => chartImport.choose(),
 });
 
 // ---------- Start up ----------

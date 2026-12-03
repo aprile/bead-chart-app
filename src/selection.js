@@ -46,6 +46,20 @@ export function copyBeads(chart, rect) {
   return { ...rectSize(rect), beads };
 }
 
+// The piece turned a quarter turn: { rows, cols, beads }. clockwise: true
+// turns it the way the sideways view does (its left column becomes the top row).
+// Used when a piece copied in one view is pasted in the other, so it looks
+// the same on screen.
+export function turnPiece({ rows, cols, beads }, clockwise) {
+  const turned = [];
+  for (let r = 0; r < cols; r++) {
+    const row = [];
+    for (let c = 0; c < rows; c++) row.push(clockwise ? beads[rows - 1 - c][r] : beads[c][cols - 1 - r]);
+    turned.push(row);
+  }
+  return { rows: cols, cols: rows, beads: turned };
+}
+
 // ---------- Pasting: keeping the shape on stitches with offsets ----------
 //
 // On brick or peyote, rows (or columns) are shifted by half a bead. Moving a

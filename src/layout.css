@@ -366,6 +366,18 @@
   padding-top: 0.75rem;
 }
 
+/* Notes tab: the label sits on its own line above a tall box */
+label.panel-heading {
+  display: block;
+}
+
+.chart-notes {
+  width: 100%;
+  min-height: 12rem;
+  resize: vertical;
+  margin-bottom: 0.5rem;
+}
+
 .palette .swatch-grid {
   display: flex;
   flex-wrap: wrap;

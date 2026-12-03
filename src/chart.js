@@ -6,6 +6,7 @@
 //   beads: [[color id or null, ...], ...],   ← beads[row][col], null = empty
 //   backgroundBead,                           ← colour id every empty bead is stitched in, or null
 //   progress?: { row },                       ← working mode: the working row I'm on (see setProgress)
+//   notes?: "text",                           ← my notes about the chart (see setNotes)
 //   createdAt, updatedAt }                    ← times in milliseconds
 // Older (v1) charts are upgraded when they're loaded: see migrate.js.
 
@@ -107,6 +108,12 @@ export function renameChart(name) {
   notify();
 }
 
+// My notes about the chart. Not part of undo either (like the name).
+export function setNotes(notes) {
+  chart.notes = notes;
+  notify();
+}
+
 // ---- Painting: one whole drag = one undo step ----
 
 export function beginStroke() {
@@ -152,7 +159,7 @@ export function resizeChart(settings, { growLeft = false } = {}) {
   const beads = emptyBeads(settings.cols, settings.rows).map((row, r) =>
     row.map((_, c) => base.beads[r - at.row]?.[c - at.col] ?? null),
   );
-  chart = { ...base, ...settings, name: chart.name, beads };
+  chart = { ...base, ...settings, name: chart.name, notes: chart.notes, beads };
   notify();
 }
 
@@ -276,13 +283,13 @@ export function clearChart() {
   notify();
 }
 
-// The name and working progress aren't part of undo, so they're kept as they are.
+// The name, notes and working progress aren't part of undo, so they're kept as they are.
 export function undo() {
   endResize();
   if (!canUndo()) return false;
-  const { name, progress } = chart;
+  const { name, notes, progress } = chart;
   redoStack.push(chart);
-  chart = { ...undoStack.pop(), name, progress };
+  chart = { ...undoStack.pop(), name, notes, progress };
   notify();
   return true;
 }
@@ -290,9 +297,9 @@ export function undo() {
 export function redo() {
   endResize();
   if (!canRedo()) return false;
-  const { name, progress } = chart;
+  const { name, notes, progress } = chart;
   undoStack.push(chart);
-  chart = { ...redoStack.pop(), name, progress };
+  chart = { ...redoStack.pop(), name, notes, progress };
   notify();
   return true;
 }

@@ -230,6 +230,7 @@
             <nav role="tablist" aria-orientation="horizontal" class="w-full">
               <button type="button" role="tab" id="side-tabs-tab-1" aria-controls="side-tabs-panel-1" aria-selected="true" tabindex="0">Palette</button>
               <button type="button" role="tab" id="side-tabs-tab-2" aria-controls="side-tabs-panel-2" aria-selected="false" tabindex="-1">Chart</button>
+              <button type="button" role="tab" id="side-tabs-tab-3" aria-controls="side-tabs-panel-3" aria-selected="false" tabindex="-1">Notes</button>
             </nav>
 
             <div role="tabpanel" id="side-tabs-panel-1" aria-labelledby="side-tabs-tab-1" tabindex="-1" class="tab-content">
@@ -332,6 +333,14 @@
                 </div>
               </section>
             </div>
+
+            <!-- My notes about this chart (saved with it; works in Draw and Work) -->
+            <div role="tabpanel" id="side-tabs-panel-3" aria-labelledby="side-tabs-tab-3" tabindex="-1" class="tab-content" hidden>
+              <label class="panel-heading" for="chart-notes">Notes</label>
+              <textarea id="chart-notes" class="textarea chart-notes" rows="12" maxlength="10000"
+                placeholder="e.g. thread, clasp, where I am, changes I made"></textarea>
+              <p class="panel-hint">Saved with this chart, and included when you export it.</p>
+            </div>
           </div>
         </aside>
       </div>
@@ -342,7 +351,10 @@
       <section id="charts-view" hidden>
         <div class="charts-top">
           <h2>My charts</h2>
-          <button type="button" id="charts-new-button" class="primary">New chart</button>
+          <div class="charts-top-buttons">
+            <button type="button" id="charts-import-button" title="Add a chart from a chart file (.json)">Import chart…</button>
+            <button type="button" id="charts-new-button" class="primary">New chart</button>
+          </div>
         </div>
         <!-- Filled in by src/charts-screen.js -->
         <ul id="charts-list" class="charts-list"></ul>
@@ -352,6 +364,7 @@
           <p class="note">
             One file with all your charts, your stash, custom colours and colour edits.
             Importing a backup replaces everything you have now.
+            (To move just one chart, use its Export button and Import chart… above.)
           </p>
           <div class="backup-buttons">
             <button type="button" id="export-button">Export backup</button>

@@ -25,19 +25,23 @@ export function setupWorkMode(app, switchRoot, settings, { onChange }) {
     }
   }
 
+  function setMode(newMode) {
+    if (newMode === mode) return;
+    mode = newMode;
+    save(STORAGE_KEYS.mode, mode);
+    show();
+    onChange(mode);
+  }
+
   for (const button of buttons) {
-    button.addEventListener('click', () => {
-      if (button.dataset.mode === mode) return;
-      mode = button.dataset.mode;
-      save(STORAGE_KEYS.mode, mode);
-      show();
-      onChange(mode);
-    });
+    button.addEventListener('click', () => setMode(button.dataset.mode));
   }
 
   show();
 
   return {
     isWorking: () => mode === 'work',
+    // e.g. setMode('draw') for a new chart: there's nothing to work from yet.
+    setMode,
   };
 }

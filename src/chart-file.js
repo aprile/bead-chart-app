@@ -5,11 +5,15 @@
 // { type: "bead-chart", version: 2, exportedAt,
 //   chart,                         ← the chart itself
 //   customColors: [...],           ← the custom colours it uses (incl. its background bead)
-//   colorOverrides: { id: hex } }  ← my screen-colour edits for the Miyuki colours it uses
+//   colorOverrides: { id: hex },   ← my screen-colour edits for the Miyuki colours it uses
+//   picture? }                     ← the picture under the beads, if it has one (see chart-picture.js)
 // So it opens correctly in a browser that has never seen my colours.
 
 import { CHART_VERSION, upgradeChart } from './migrate.js';
-import { isValidChart, isValidCustomColors, isValidOverrides, listSavedCharts, saveChart } from './storage.js';
+import {
+  isValidChart, isValidCustomColors, isValidOverrides, listSavedCharts, saveChart, loadChartPicture, saveChartPicture,
+} from './storage.js';
+import { isValidPicture } from './chart-picture.js';
 import {
   getColor, getColorOverride, setColorOverride, findCustomColor, addCustomColor, isInStash,
 } from './colors.js';
@@ -34,7 +38,7 @@ export function makeChartFile(chart) {
     if (color.custom) customColors.push(color);
     else if (getColorOverride(id)) colorOverrides[id] = getColorOverride(id);
   }
-  return {
+  const file = {
     type: CHART_FILE_TYPE,
     version: CHART_VERSION,
     exportedAt: new Date().toISOString(),
@@ -42,6 +46,9 @@ export function makeChartFile(chart) {
     customColors,
     colorOverrides,
   };
+  const picture = loadChartPicture(chart.id);
+  if (isValidPicture(picture)) file.picture = picture;
+  return file;
 }
 
 // A file name from the chart name, e.g. "Spiral cuff.json".
@@ -139,6 +146,9 @@ export function importChartFile(data) {
     updatedAt: now,
   };
   if (!saveChart(imported)) return null;
+  // The picture under the beads. A damaged one is left out; if it doesn't fit
+  // in the browser's storage, the chart is still imported without it.
+  if (isValidPicture(data.picture)) saveChartPicture(imported.id, data.picture);
 
   const notInStash = [...colorIdsUsed(imported)]
     .map(getColor)

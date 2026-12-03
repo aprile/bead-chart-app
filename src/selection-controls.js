@@ -7,17 +7,20 @@
 //   Drag it into place, then Done (Enter, or click outside it). Cancel (Esc).
 //   Empty beads in the piece are see-through. On brick and peyote the piece
 //   only stops where its shape stays the same (see snapPosition in selection.js).
+//   Copied in one view (upright or sideways) and pasted in the other, the piece
+//   is turned so it looks the same on screen as when you copied it.
 // - Fill paints the selection with the brush colour; Erase (Delete) empties it.
 // - Deselect (Esc).
 // Fill, Erase and each paste are one undo step.
 
-import { rectBetween, rectSize, beadsIn, clampRect, copyBeads, shapeAt, snapPosition } from './selection.js';
+import { rectBetween, rectSize, beadsIn, clampRect, copyBeads, shapeAt, snapPosition, turnPiece } from './selection.js';
 import { drawSelection, drawPiece, topLeftBead, beadsMoved } from './grid.js';
 import { getStitch } from './stitches/index.js';
 import * as chart from './chart.js';
 
-// The last copied beads: { rows, cols, beads, shape }. It stays when you open
-// another chart, so you can paste into that one too.
+// The last copied beads: { rows, cols, beads, shape, sideways }. It stays when
+// you open another chart, so you can paste into that one too.
+// sideways: the chart was shown turned sideways when it was copied.
 let clipboard = null;
 
 // root: the left panel. pasteBar: the "Drag to place / Cancel / Done" bar over the canvas.
@@ -136,6 +139,7 @@ export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isA
     clipboard = {
       ...copyBeads(current, rect),
       shape: shapeAt(getStitch(current.stitch), current, rect.top, rect.left, rows, cols),
+      sideways: chartView.getLayout().rotated,
     };
     showState(`Copied: ${describe(clipboard)}`);
   }
@@ -148,12 +152,23 @@ export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isA
     // (row 1 is on the left), and the piece's rows run to the right of it,
     // so the piece's first row in the chart is further up.
     const layout = chartView.getLayout();
+    const current = chart.getChart();
+    const stitch = getStitch(current.stitch);
+    // Copied in the other view: turn it so it looks the same on screen.
+    // Upright → sideways: turn it back (anticlockwise), as the view turns it clockwise.
+    const turned = clipboard.sideways !== layout.rotated;
+    const piece = turned ? turnPiece(clipboard, clipboard.sideways) : clipboard;
     let corner;
     if (rect) corner = layout.rotated ? { row: rect.bottom, col: rect.left } : { row: rect.top, col: rect.left };
     else corner = topLeftBead(layout);
-    const wanted = layout.rotated ? { row: corner.row - clipboard.rows + 1, col: corner.col } : corner;
-    const current = chart.getChart();
-    floating = { piece: clipboard, at: snapPosition(getStitch(current.stitch), current, clipboard, wanted), grab: null };
+    const wanted = layout.rotated ? { row: corner.row - piece.rows + 1, col: corner.col } : corner;
+    if (turned) {
+      // Its old shape (half-bead shifts) doesn't fit any more: it keeps the
+      // shape it has where it first lands while you drag it.
+      floating = { piece: { ...piece, shape: shapeAt(stitch, current, wanted.row, wanted.col, piece.rows, piece.cols) }, at: wanted, grab: null };
+    } else {
+      floating = { piece, at: snapPosition(stitch, current, piece, wanted), grab: null };
+    }
     rect = null;
     showState();
     chartView.repaint();

@@ -1,5 +1,5 @@
-// The "My charts" screen: list saved charts (open, rename, duplicate, delete),
-// and export/import the backup file.
+// The "My charts" screen: list saved charts (open, rename, duplicate, export,
+// delete), import one chart file, and export/import the backup file.
 
 import {
   listSavedCharts, saveChart, deleteSavedChart,
@@ -11,6 +11,8 @@ import { drawPreview } from './grid.js';
 import { DEFAULT_NAME } from './chart.js';
 import { escapeHtml } from './html.js';
 import { getStitch } from './stitches/index.js';
+import { downloadChartFile } from './chart-file.js';
+import { copyChartPicture } from './chart-picture.js';
 
 const STORAGE_FULL = "Couldn't save: the browser's storage is full. Export a backup, then delete some charts.";
 
@@ -36,13 +38,15 @@ function itemHtml(chart, isOpen) {
         <button type="button" class="primary" data-action="open">Open</button>
         <button type="button" data-action="rename">Rename</button>
         <button type="button" data-action="duplicate">Duplicate</button>
+        <button type="button" data-action="export" title="Download this chart as a file">Export</button>
         <button type="button" class="danger" data-action="delete">Delete</button>
       </div>
     </li>`;
 }
 
 // app = functions from main.js that work on the open chart:
-// { getOpenChartId, openChart(saved), renameOpenChart(name), afterDeleteOpenChart(), newChart() }
+// { getOpenChartId, openChart(saved), renameOpenChart(name), afterDeleteOpenChart(), newChart(),
+//   importChart() (choose a chart file; it's added as a new chart and opened) }
 export function setupChartsScreen(root, app) {
   const list = root.querySelector('#charts-list');
   const backupStatus = root.querySelector('#backup-status');
@@ -84,7 +88,13 @@ export function setupChartsScreen(root, app) {
       const now = Date.now();
       const copy = { ...saved, id: crypto.randomUUID(), name: `${saved.name} (copy)`, createdAt: now, updatedAt: now };
       if (!saveChart(copy)) alert(STORAGE_FULL);
+      else copyChartPicture(saved.id, copy.id); // the picture under the beads, if it has one
       render();
+    },
+
+    // One chart as a .json file (the same as Export chart… in the charts menu).
+    export(saved) {
+      downloadChartFile(saved);
     },
 
     delete(saved) {
@@ -111,6 +121,8 @@ export function setupChartsScreen(root, app) {
     app.newChart();
     location.hash = '#chart';
   });
+
+  root.querySelector('#charts-import-button').addEventListener('click', () => app.importChart());
 
   // ---------- Backup ----------
 

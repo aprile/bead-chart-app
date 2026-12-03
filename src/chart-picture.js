@@ -55,7 +55,7 @@ export function hasChartPicture(chartId) {
 export function getChartPicture(chartId, onReady = () => {}) {
   if (!loaded.has(chartId)) {
     const saved = loadChartPicture(chartId);
-    if (!isValid(saved)) {
+    if (!isValidPicture(saved)) {
       loaded.set(chartId, null);
     } else {
       const entry = { image: new Image(), ready: false, across: saved.across, down: saved.down };
@@ -72,7 +72,8 @@ export function getChartPicture(chartId, onReady = () => {}) {
   return entry.ready ? entry : { ...entry, image: null };
 }
 
-function isValid(saved) {
+// Is this a saved picture of the right shape? (Also used for chart files.)
+export function isValidPicture(saved) {
   return (
     saved !== null &&
     typeof saved === 'object' &&
