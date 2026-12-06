@@ -9,11 +9,15 @@
 //   only stops where its shape stays the same (see snapPosition in selection.js).
 //   Copied in one view (upright or sideways) and pasted in the other, the piece
 //   is turned so it looks the same on screen as when you copied it.
+//   While it floats, the paste bar can rotate it (R, Shift+R) or flip it
+//   (H = left ↔ right, V = top ↕ bottom), as you see it on screen.
 // - Fill paints the selection with the brush colour; Erase (Delete) empties it.
 // - Deselect (Esc).
 // Fill, Erase and each paste are one undo step.
 
-import { rectBetween, rectSize, beadsIn, clampRect, copyBeads, shapeAt, snapPosition, turnPiece } from './selection.js';
+import {
+  rectBetween, rectSize, beadsIn, clampRect, copyBeads, shapeAt, snapPosition, turnPiece, flipPiece,
+} from './selection.js';
 import { drawSelection, drawPiece, topLeftBead, beadsMoved } from './grid.js';
 import { getStitch } from './stitches/index.js';
 import * as chart from './chart.js';
@@ -196,6 +200,33 @@ export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isA
     afterChange();
   }
 
+  // Rotate or flip the floating piece, as you see it on screen. It stays
+  // centred where it was. action: 'rotate-cw', 'rotate-ccw', 'flip-across', 'flip-down'.
+  function transformPiece(action) {
+    if (!floating) return;
+    const { piece, at } = floating;
+    // Turned sideways, left ↔ right on screen is the chart's rows (top ↕ bottom
+    // in the chart), and the other way round. Rotating is the same either way.
+    const sideways = chartView.getLayout().rotated;
+    let changed;
+    if (action === 'rotate-cw') changed = turnPiece(piece, true);
+    else if (action === 'rotate-ccw') changed = turnPiece(piece, false);
+    else if (action === 'flip-across') changed = flipPiece(piece, !sideways);
+    else changed = flipPiece(piece, sideways);
+
+    const middle = { row: at.row + (piece.rows - 1) / 2, col: at.col + (piece.cols - 1) / 2 };
+    const newAt = {
+      row: Math.round(middle.row - (changed.rows - 1) / 2),
+      col: Math.round(middle.col - (changed.cols - 1) / 2),
+    };
+    // On brick and peyote the half-bead shifts change too: from now on it
+    // keeps the shape it has here while you drag it.
+    const current = chart.getChart();
+    const shape = shapeAt(getStitch(current.stitch), current, newAt.row, newAt.col, changed.rows, changed.cols);
+    floating = { piece: { ...changed, shape }, at: newAt, grab: null };
+    chartView.repaint();
+  }
+
   // Throw the floating piece away. Returns true if there was one.
   function cancelPaste() {
     if (!floating) return false;
@@ -238,9 +269,13 @@ export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isA
   buttons.clear.addEventListener('click', deselect);
   pasteBar.querySelector('[data-action="cancel"]').addEventListener('click', cancelPaste);
   pasteBar.querySelector('[data-action="done"]').addEventListener('click', commitPaste);
+  for (const action of ['rotate-cw', 'rotate-ccw', 'flip-across', 'flip-down']) {
+    pasteBar.querySelector(`[data-action="${action}"]`).addEventListener('click', () => transformPiece(action));
+  }
 
   // Keyboard: ⌘C copy, ⌘V paste, Delete/Backspace erase, Esc deselect.
-  // While pasting: Enter drops the piece, Esc cancels.
+  // While pasting: Enter drops the piece, Esc cancels, R / Shift+R rotate,
+  // H and V flip.
   // Not while typing in a box, so those keys still work there.
   window.addEventListener('keydown', (event) => {
     if (!isActive() || event.target.closest?.('input, textarea, select')) return;
@@ -249,6 +284,10 @@ export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isA
     if (floating) {
       if (key === 'enter') commitPaste();
       else if (key === 'escape') cancelPaste();
+      else if (command || event.altKey) return; // leave ⌘R (reload) and the like alone
+      else if (key === 'r') transformPiece(event.shiftKey ? 'rotate-ccw' : 'rotate-cw');
+      else if (key === 'h') transformPiece('flip-across');
+      else if (key === 'v') transformPiece('flip-down');
       else return;
     } else if (command && key === 'v' && clipboard) paste();
     else if (rect && command && key === 'c') copy();

@@ -60,6 +60,13 @@ export function turnPiece({ rows, cols, beads }, clockwise) {
   return { rows: cols, cols: rows, beads: turned };
 }
 
+// The piece mirrored: { rows, cols, beads }. across: true flips left ↔ right
+// (each row reversed); false flips top ↕ bottom (the rows in reverse order).
+export function flipPiece({ rows, cols, beads }, across) {
+  const flipped = across ? beads.map((row) => [...row].reverse()) : [...beads].reverse().map((row) => [...row]);
+  return { rows, cols, beads: flipped };
+}
+
 // ---------- Pasting: keeping the shape on stitches with offsets ----------
 //
 // On brick or peyote, rows (or columns) are shifted by half a bead. Moving a

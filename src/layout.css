@@ -347,6 +347,21 @@
   display: none;
 }
 
+.paste-turn {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0 0.25rem;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+/* Narrow screens: room for the buttons, the hint can go */
+@media (max-width: 640px) {
+  .paste-hint {
+    display: none;
+  }
+}
+
 .zoom-percent {
   min-width: 3.25em;
   text-align: center;

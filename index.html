@@ -188,7 +188,18 @@
         <main class="canvas-area">
           <!-- Shown while a pasted piece is floating over the chart -->
           <div id="paste-bar" class="paste-bar" hidden>
-            <span>Drag the pasted beads into place</span>
+            <span class="paste-hint">Drag the pasted beads into place</span>
+            <!-- Turn or flip the floating piece, as you see it on screen -->
+            <div class="paste-turn" role="group" aria-label="Turn or flip">
+              <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" data-action="rotate-ccw"
+                aria-label="Rotate left" title="Rotate left (Shift+R)"><i data-lucide="rotate-ccw"></i></button>
+              <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" data-action="rotate-cw"
+                aria-label="Rotate right" title="Rotate right (R)"><i data-lucide="rotate-cw"></i></button>
+              <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" data-action="flip-across"
+                aria-label="Flip left to right" title="Flip left ↔ right (H)"><i data-lucide="arrow-left-right"></i></button>
+              <button type="button" class="btn" data-variant="ghost" data-size="icon-sm" data-action="flip-down"
+                aria-label="Flip top to bottom" title="Flip top ↕ bottom (V)"><i data-lucide="arrow-up-down"></i></button>
+            </div>
             <button type="button" class="btn" data-variant="ghost" data-size="sm" data-action="cancel">Cancel</button>
             <button type="button" class="btn" data-size="sm" data-action="done">Done</button>
           </div>
