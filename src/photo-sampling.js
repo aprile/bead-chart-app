@@ -169,18 +169,56 @@ function mostCommonColor(area, counts, labs, pixels) {
   return [Math.round(r / bestCount), Math.round(g / bestCount), Math.round(b / bestCount)];
 }
 
-// Stretch rows of colours (one per square) to cols × rows beads by repeating
-// squares, spread evenly: like adding a column (or row) in between by hand.
-// Each bead takes the colour of the square it falls in, so colours stay crisp.
-// (Fewer beads than squares works too: then some squares are skipped.)
+// Fit rows of colours (one per square) into cols × rows beads.
+// - More beads than squares: some squares are repeated, spread evenly, like
+//   adding a column (or row) in between by hand.
+// - Fewer beads than squares (lower density): each bead covers several squares
+//   and takes the colour that covers most of them, so a thin line isn't just
+//   skipped at random.
+// Each bead always takes one square's colour (never a mix), so colours stay crisp.
 export function stretchColors(colors, cols, rows) {
   const fromRows = colors.length;
   const fromCols = colors[0].length;
-  const source = (i, from, to) => Math.min(from - 1, Math.floor(((i + 0.5) * from) / to));
-  return Array.from({ length: rows }, (_, row) => {
-    const sourceRow = colors[source(row, fromRows, rows)];
-    return Array.from({ length: cols }, (_, col) => sourceRow[source(col, fromCols, cols)]);
-  });
+  const across = Array.from({ length: cols }, (_, col) => coverage(col, fromCols, cols));
+  const down = Array.from({ length: rows }, (_, row) => coverage(row, fromRows, rows));
+  return down.map((rowParts) => across.map((colParts) => commonestSquare(colors, rowParts, colParts)));
+}
+
+// The squares that bead number i covers, going from `from` squares to `to`
+// beads: [{ square, share }], where share is how much of the bead it covers.
+// The square under the bead's middle gets a tiny extra share, so it wins a tie.
+function coverage(i, from, to) {
+  const start = (i * from) / to;
+  const end = ((i + 1) * from) / to;
+  const middle = Math.min(from - 1, Math.floor((start + end) / 2));
+  const parts = [];
+  for (let square = Math.floor(start); square < Math.min(end, from); square++) {
+    const share = Math.min(end, square + 1) - Math.max(start, square);
+    if (share > 1e-9) parts.push({ square, share: share + (square === middle ? 1e-6 : 0) });
+  }
+  return parts;
+}
+
+// Of the squares a bead covers, the colour that covers the most of it.
+// Squares whose colours are nearly the same (a photo of a printed chart is a
+// little noisy) count together.
+function commonestSquare(colors, rowParts, colParts) {
+  if (rowParts.length === 1 && colParts.length === 1) return colors[rowParts[0].square][colParts[0].square];
+  const totals = new Map(); // look-alike key → { share, color, best }
+  for (const r of rowParts) {
+    for (const c of colParts) {
+      const color = colors[r.square][c.square];
+      const share = r.share * c.share;
+      const key = color.map((v) => v >> 4).join();
+      const total = totals.get(key) ?? { share: 0, color, best: 0 };
+      total.share += share;
+      if (share > total.best) Object.assign(total, { color, best: share });
+      totals.set(key, total);
+    }
+  }
+  let winner = null;
+  for (const total of totals.values()) if (!winner || total.share > winner.share) winner = total;
+  return winner.color;
 }
 
 // ---------- Adjusting colours ----------

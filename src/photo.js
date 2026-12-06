@@ -14,7 +14,8 @@
 // whole squares, and each square becomes one bead. "Stretch to the beads'
 // shape" repeats some columns (or rows), spread evenly, so square squares
 // don't come out squashed in beads that aren't square. Typing Columns or Rows
-// there chooses my own stretch.
+// there chooses my own stretch. "Density" uses fewer beads than squares
+// (e.g. 50% = about one bead per 2 × 2 squares), keeping the picture's shape.
 
 import { preparePhoto, sampleBeadColors, stretchColors, chartShape, adjustColor, pickColorAt } from './photo-sampling.js';
 import { findGrid } from './grid-detect.js';
@@ -60,7 +61,8 @@ export function setupPhotoImport({ button, fileInput, getChart, onApply }) {
   let box = null; // crop box { x, y, w, h } in photo pixels
   let grid = null; // the grid found in the picture (see grid-detect.js), or null
   let gridBox = null; // with the grid followed: the box's edges as line numbers { c0, c1, r0, r1 }
-  let stretch = { x: 1, y: 1 }; // on the grid: beads per square, across and down
+  let stretch = { x: 1, y: 1 }; // on the grid: beads per square, across and down (at full density)
+  let density = 1; // on the grid: 1 = 100%; 0.5 = half as many beads each way
 
   let sampled = null; // step 1 result: rows of [r, g, b], one per bead
   let beads = null; // step 2 result: rows of colour ids (or null), ready to apply
@@ -114,6 +116,7 @@ export function setupPhotoImport({ button, fileInput, getChart, onApply }) {
     fields.useGrid.checked = grid !== null;
     fields.stretchToBeads.checked = true;
     if (grid) stretch = beadStretch();
+    setDensity(100); // a new picture starts at one bead per square
 
     size = { cols: chart.cols, rows: chart.rows };
     fields.photoCols.value = size.cols;
@@ -255,8 +258,8 @@ export function setupPhotoImport({ button, fileInput, getChart, onApply }) {
     aspect = box.w / box.h;
     const squares = boxSquares();
     size = {
-      cols: clamp(Math.round(squares.cols * stretch.x), 1, MAX_BEADS),
-      rows: clamp(Math.round(squares.rows * stretch.y), 1, MAX_BEADS),
+      cols: clamp(Math.round(squares.cols * stretch.x * density), 1, MAX_BEADS),
+      rows: clamp(Math.round(squares.rows * stretch.y * density), 1, MAX_BEADS),
     };
     // Only change the boxes when they're different, so typing isn't interrupted.
     if (Number(fields.photoCols.value) !== size.cols) fields.photoCols.value = size.cols;
@@ -300,7 +303,13 @@ export function setupPhotoImport({ button, fileInput, getChart, onApply }) {
     if (size.cols !== squares.cols) changes.push(`${squares.cols} squares → ${size.cols} columns`);
     if (size.rows !== squares.rows) changes.push(`${squares.rows} squares → ${size.rows} rows`);
     const beads = `${chart.beadSize} ${getStitch(chart.stitch).label.toLowerCase()}`;
-    if (changes.length === 0) {
+    if (density < 1) {
+      const per = 1 / density;
+      const shaped = fields.stretchToBeads.checked ? `, shaped for ${beads} beads` : '';
+      stretchNote.textContent =
+        `${squares.cols} × ${squares.rows} squares → ${size.cols} × ${size.rows} beads ` +
+        `(about 1 bead per ${Number(per.toFixed(1))} squares each way${shaped}).`;
+    } else if (changes.length === 0) {
       stretchNote.textContent = fields.stretchToBeads.checked
         ? `The squares already have the shape of ${beads} beads: one bead per square.`
         : 'One bead per square.';
@@ -327,8 +336,8 @@ export function setupPhotoImport({ button, fileInput, getChart, onApply }) {
   // The box stays where it is.
   function changeGridSize(changed, value) {
     const squares = boxSquares();
-    if (changed === 'cols') stretch = { ...stretch, x: value / squares.cols };
-    else stretch = { ...stretch, y: value / squares.rows };
+    if (changed === 'cols') stretch = { ...stretch, x: value / (squares.cols * density) };
+    else stretch = { ...stretch, y: value / (squares.rows * density) };
     fields.stretchToBeads.checked = matchesBeadStretch();
     applyGridBox();
     scheduleUpdate(true);
@@ -364,6 +373,22 @@ export function setupPhotoImport({ button, fileInput, getChart, onApply }) {
   // "Stretch to the beads' shape": on = the beads' stretch; off = one bead per square.
   function toggleStretch() {
     stretch = fields.stretchToBeads.checked ? beadStretch() : { x: 1, y: 1 };
+    applyGridBox();
+    scheduleUpdate(true);
+  }
+
+  // The Density slider (10–100%).
+  function setDensity(percent) {
+    density = percent / 100;
+    fields.density.value = percent;
+    fields.densityValue.value = `${percent}%`;
+    // Tell Basecoat the slider moved, so the filled part of its track follows.
+    // (Not "bubbling", so the form's own input listener doesn't run too.)
+    fields.density.dispatchEvent(new Event('input'));
+  }
+
+  function densityChanged() {
+    setDensity(Number(fields.density.value));
     applyGridBox();
     scheduleUpdate(true);
   }
@@ -565,6 +590,7 @@ export function setupPhotoImport({ button, fileInput, getChart, onApply }) {
     if (event.target === fields.keepShape) return keepShapeChanged();
     if (event.target === fields.useGrid) return toggleGrid();
     if (event.target === fields.stretchToBeads) return toggleStretch();
+    if (event.target === fields.density) return densityChanged();
     if (event.target === fields.onlyStash && fields.onlyStash.checked) {
       // Back to my stash only: forget colours I locked or swapped in from outside it.
       const inStash = new Set(stash.map((color) => color.id));
@@ -679,7 +705,7 @@ export function setupPhotoImport({ button, fileInput, getChart, onApply }) {
     if (resample || !sampled) {
       const started = performance.now();
       if (onGrid()) {
-        // One colour per square, then repeat squares to the size (the stretch).
+        // One colour per square, then fit the squares to the size (stretch and density).
         const squares = sampleBeadColors(photo, box, { ...target(), ...boxSquares() }, { plainGrid: true });
         sampled = stretchColors(squares, size.cols, size.rows);
       } else {
