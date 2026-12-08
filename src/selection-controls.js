@@ -12,6 +12,10 @@
 //   While it floats, the paste bar can rotate it (R, Shift+R) or flip it
 //   (H = left ↔ right, V = top ↕ bottom), as you see it on screen.
 // - Fill paints the selection with the brush colour; Erase (Delete) empties it.
+// - Add row (above / below) and Add column (left / right) add a copy of the
+//   selection's edge row or column; Delete removes the selected rows or
+//   columns. On peyote and brick this can make the stitch custom (see
+//   changeLines in stitches/index.js).
 // - Deselect (Esc).
 // Fill, Erase and each paste are one undo step.
 
@@ -32,7 +36,9 @@ let clipboard = null;
 // getBrushColorId(): the palette colour, or null.
 // isActive(): true while the chart view is showing (for the keyboard shortcuts).
 // afterChange(): the beads changed (redraw, update the undo buttons).
-export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isActive, afterChange }) {
+// afterLinesChanged(): rows or columns were added or deleted (the size and
+// maybe the stitch changed: update the Chart tab too).
+export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isActive, afterChange, afterLinesChanged }) {
   const buttons = {
     copy: root.querySelector('#selection-copy'),
     paste: root.querySelector('#selection-paste'),
@@ -41,6 +47,7 @@ export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isA
     clear: root.querySelector('#selection-clear'),
   };
   const status = root.querySelector('#selection-status');
+  const lineButtons = root.querySelectorAll('[data-line], [data-delete]');
 
   let rect = null; // the selection (see selection.js), or null
   let dragStart = null; // the bead where the current selection drag began
@@ -56,6 +63,7 @@ export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isA
   }
 
   chartView.addOverlay((canvas, layout) => {
+    labelLineButtons(layout.rotated);
     if (floating) {
       drawPiece(canvas, layout, floating.piece, floating.at);
       const visible = clampRect(pieceRect(), layout);
@@ -78,6 +86,7 @@ export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isA
     buttons.erase.disabled = !canEdit;
     buttons.clear.disabled = !canEdit;
     buttons.paste.disabled = !clipboard || Boolean(floating);
+    for (const button of lineButtons) button.disabled = !canEdit;
     pasteBar.hidden = !floating;
     if (message) status.textContent = message;
     else if (floating) status.textContent = 'Pasting…';
@@ -198,6 +207,75 @@ export function setupSelection(root, { pasteBar, chartView, getBrushColorId, isA
     floating = null;
     showState();
     afterChange();
+  }
+
+  // ---------- Adding and deleting rows or columns ----------
+
+  // Turned sideways, the chart's rows run up and down the screen (row 1 on
+  // the left) and column 1 is at the top, so the buttons say where on screen.
+  const LINE_WORDS = {
+    upright: { rows: { before: 'Above', after: 'Below' }, cols: { before: 'Left', after: 'Right' } },
+    sideways: { rows: { before: 'Right', after: 'Left' }, cols: { before: 'Above', after: 'Below' } },
+  };
+  function labelLineButtons(sideways) {
+    const words = LINE_WORDS[sideways ? 'sideways' : 'upright'];
+    for (const button of root.querySelectorAll('[data-line]')) {
+      const word = words[button.dataset.line][button.dataset.side];
+      if (button.textContent !== word) button.textContent = word;
+    }
+  }
+
+  const LINE_NAMES = { rows: ['row', 'rows'], cols: ['column', 'columns'] };
+
+  // A new row or column beside the selection, copying the selection's edge
+  // line. Then the new line's beads are selected, ready to change.
+  function addLine(axis, side) {
+    if (!rect || floating) return;
+    const edge = axis === 'rows' ? (side === 'before' ? rect.top : rect.bottom) : side === 'before' ? rect.left : rect.right;
+    const stitchBefore = chart.getChart().stitch;
+    if (!chart.insertLine(axis, edge, side)) {
+      showState(`Can't add more: ${chart.MAX_LINES} ${LINE_NAMES[axis][1]} is the most.`);
+      return;
+    }
+    const at = side === 'before' ? edge : edge + 1; // the new line
+    rect = axis === 'rows' ? { ...rect, top: at, bottom: at } : { ...rect, left: at, right: at };
+    linesChanged(stitchBefore, `Added a ${LINE_NAMES[axis][0]}.`);
+  }
+
+  // Delete every row (or column) the selection touches.
+  function deleteLines(axis) {
+    if (!rect || floating) return;
+    const [from, to] = axis === 'rows' ? [rect.top, rect.bottom] : [rect.left, rect.right];
+    const stitchBefore = chart.getChart().stitch;
+    if (!chart.deleteLines(axis, from, to)) {
+      showState(`Can't delete every ${LINE_NAMES[axis][0]}.`);
+      return;
+    }
+    rect = null;
+    const count = to - from + 1;
+    linesChanged(stitchBefore, `Deleted ${count} ${LINE_NAMES[axis][count === 1 ? 0 : 1]}.`);
+  }
+
+  // Tell the rest of the app, and say if the stitch changed.
+  function linesChanged(stitchBefore, message) {
+    const current = chart.getChart();
+    rect = rect && clampRect(rect, current);
+    let note = message;
+    if (current.stitch !== stitchBefore) {
+      const stitch = getStitch(current.stitch);
+      note += stitch.custom
+        ? ` It's now ${stitch.label.toLowerCase()}: the new one joined the group beside it.`
+        : ` It's ${stitch.label.toLowerCase()} again.`;
+    }
+    afterLinesChanged();
+    showState(note);
+  }
+
+  for (const button of root.querySelectorAll('[data-line]')) {
+    button.addEventListener('click', () => addLine(button.dataset.line, button.dataset.side));
+  }
+  for (const button of root.querySelectorAll('[data-delete]')) {
+    button.addEventListener('click', () => deleteLines(button.dataset.delete));
   }
 
   // Rotate or flip the floating piece, as you see it on screen. It stays

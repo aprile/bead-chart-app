@@ -25,6 +25,16 @@
 //                       one's `last` is the total number of rows to stitch)
 //                       One working row can be two chart rows (two-drop
 //                       brick), or every other bead of one (peyote).
+//                       chart: the whole chart, for custom stitches (groups).
+//
+// Stitches whose shifts come in groups of columns or rows (see groups.js) also have:
+// - grouped             { axis: 'cols' or 'rows', custom: the custom stitch's id }
+// - toGroups(chart)     its columns (or rows) as groups
+// Custom stitches (made by adding or deleting a column or row) also have:
+// - custom: true, plain  the stitch a NEW chart uses instead (custom ones
+//                       aren't offered for a new chart)
+// - simplest(groups, count)  the regular stitch these groups match, or its own id
+// For custom stitches, cellOffset's size and workRows' chart include `groups`.
 //
 // To add a stitch: write its module and add it to the list below.
 
@@ -35,9 +45,13 @@ import brick from './brick.js';
 import brick2 from './brick2.js';
 import peyote from './peyote.js';
 import peyote2 from './peyote2.js';
+import brickCustom from './brick-custom.js';
+import peyoteCustom from './peyote-custom.js';
+import { insertAt, removeRange, resizeEnds } from './groups.js';
 
-// In the order they're shown in the "Stitch" choice.
-export const STITCHES = [loom, square, brick, brick2, peyote, peyote2];
+// In the order they're shown in the "Stitch" choice. (The custom ones are
+// only shown for a chart that already uses one.)
+export const STITCHES = [loom, square, brick, brick2, brickCustom, peyote, peyote2, peyoteCustom];
 
 export function getStitch(id) {
   return STITCHES.find((stitch) => stitch.id === id) ?? null;
@@ -62,7 +76,7 @@ export function specSpacing(stitchId, beadSize) {
 // Worked out from where the stitch module places each bead: two beads are
 // neighbours if their cells share an edge (not just a corner). So on loom
 // it's up/down/left/right, and in brick or peyote a bead also touches the
-// two half-shifted beads beside it. size = { rows, cols }.
+// two half-shifted beads beside it. size = { rows, cols, groups? }.
 export function neighbours(stitchId, row, col, size) {
   const stitch = getStitch(stitchId);
   const position = (r, c) => {
@@ -85,4 +99,46 @@ export function neighbours(stitchId, row, col, size) {
     }
   }
   return result;
+}
+
+// ---------- Adding and deleting rows or columns ----------
+//
+// On loom or square stitch that just moves beads. But on peyote (columns) and
+// brick (rows) the half-bead shifts come in groups, and a plain new column
+// would swap high ↔ low for everything past it. So the change goes into the
+// groups instead (see groups.js), and the chart becomes the custom stitch,
+// or back to a regular one if the groups are regular again.
+//
+// chart: { stitch, rows, cols, groups? }. axis: 'rows' or 'cols'. change:
+// - { type: 'insert', next }       a new line next to line `next` (it copies it)
+// - { type: 'delete', from, to }   lines from…to (inclusive) removed
+// - { type: 'resize', count, at }  `count` lines now, the old line 0 is at `at`
+// Lines are chart indexes (rows from the top, columns from the left).
+// Returns { stitch, groups }: groups is undefined for a regular stitch.
+// simplify: false keeps the custom stitch even if it's regular again
+// (resizing in the Chart form shouldn't change the stitch under you).
+export function changeLines(chart, axis, change, { simplify = true } = {}) {
+  const stitch = getStitch(chart.stitch);
+  if (stitch.grouped?.axis !== axis) return { stitch: chart.stitch, groups: chart.groups };
+  const custom = getStitch(stitch.grouped.custom);
+  const count = chart[axis];
+  // Groups count from the end (the right, or the bottom): position = count − 1 − index.
+  const position = (index) => count - 1 - index;
+  const before = stitch.toGroups(chart);
+  let groups;
+  let newCount;
+  if (change.type === 'insert') {
+    groups = insertAt(before, count, position(change.next));
+    newCount = count + 1;
+  } else if (change.type === 'delete') {
+    groups = removeRange(before, count, position(change.to), position(change.from));
+    newCount = count - (change.to - change.from + 1);
+  } else {
+    // Added (or cut) after the old last line, i.e. at the start of the groups,
+    // and before the old line 0, i.e. at their end.
+    groups = resizeEnds(before, count, change.count - (count + change.at), change.at);
+    newCount = change.count;
+  }
+  const id = simplify || !stitch.custom ? custom.simplest(groups, newCount) : stitch.id;
+  return { stitch: id, groups: getStitch(id).custom ? groups : undefined };
 }

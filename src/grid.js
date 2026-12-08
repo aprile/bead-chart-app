@@ -84,6 +84,7 @@ export function makeLayout(
     stitch,
     cols: chart.cols,
     rows: chart.rows,
+    groups: chart.groups, // custom stitches: which columns or rows are shifted
     beadW,
     beadH,
     rotated,
@@ -126,7 +127,7 @@ function fillFor(colorId, emptyFill) {
 // Top-left corner of a bead's cell, measured from the chart's top-left corner.
 // The stitch module says how far the bead is shifted (e.g. brick rows).
 function cellPosition(layout, row, col) {
-  const offset = layout.stitch.cellOffset(row, col, layout); // layout has rows and cols
+  const offset = layout.stitch.cellOffset(row, col, layout); // layout has rows, cols and groups
   return { x: (col + offset.x) * layout.beadW, y: (row + offset.y) * layout.beadH };
 }
 

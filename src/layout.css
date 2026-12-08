@@ -347,6 +347,33 @@
   display: none;
 }
 
+/* Selection panel: Add row / Add column / Delete */
+.line-buttons {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.line-label {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.line-pair {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.line-pair .btn {
+  flex: 1;
+}
+
+.line-delete {
+  grid-column: 1 / -1;
+}
+
 .paste-turn {
   display: flex;
   gap: 0.125rem;

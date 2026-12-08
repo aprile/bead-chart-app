@@ -44,7 +44,8 @@ function cardHtml(stitch, beadSize) {
 
 export function setupCalibrationScreen(root) {
   const list = root.querySelector('#calibration-list');
-  list.innerHTML = STITCHES.flatMap((stitch) => BEAD_SIZE_NAMES.map((size) => cardHtml(stitch, size))).join('');
+  // Custom stitches use their regular stitch's measurements (calibrationFrom).
+  list.innerHTML = STITCHES.filter((stitch) => !stitch.custom).flatMap((stitch) => BEAD_SIZE_NAMES.map((size) => cardHtml(stitch, size))).join('');
 
   // Read one measurement ("20 beads = 41 mm") from a card.
   // Returns null if both boxes are empty, or { error } if it doesn't make sense.

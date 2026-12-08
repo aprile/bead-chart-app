@@ -14,6 +14,7 @@
 //   on. So each chart row (counted from the bottom) holds two peyote rows.
 
 import { rowLabel } from './reading-order.js';
+import { regularGroups } from './groups.js';
 
 // 0 = the rightmost pair.
 function pairOf(col, cols) {
@@ -42,6 +43,11 @@ export default {
 
   // Until I measure two-drop peyote, it uses my flat peyote values.
   calibrationFrom: 'peyote',
+
+  // Its columns as groups (see groups.js): adding or deleting a column in
+  // the middle turns the chart into custom peyote.
+  grouped: { axis: 'cols', custom: 'peyoteCustom' },
+  toGroups: ({ cols }) => regularGroups(2, cols),
 
   // Rows count from the top, so "low" means shifted DOWN half a bead.
   cellOffset(row, col, { cols }) {

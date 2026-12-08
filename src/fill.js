@@ -7,7 +7,7 @@ import { neighbours } from './stitches/index.js';
 // through beads of the same colour.
 export function joinedArea(chart, row, col) {
   const target = chart.beads[row][col];
-  const size = { rows: chart.rows, cols: chart.cols };
+  const size = { rows: chart.rows, cols: chart.cols, groups: chart.groups };
   const seen = new Set([`${row},${col}`]);
   const area = [];
   const toVisit = [{ row, col }];

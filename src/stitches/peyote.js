@@ -10,6 +10,7 @@
 //   so on. So each chart row (counted from the bottom) holds two peyote rows.
 
 import { rowLabel } from './reading-order.js';
+import { regularGroups } from './groups.js';
 
 function isLowColumn(col, cols) {
   return (cols - 1 - col) % 2 === 0;
@@ -30,6 +31,11 @@ export default {
 
   calibrationAcross: 'columns across',
   calibrationDown: 'beads in one column',
+
+  // Its columns as groups (see groups.js): adding or deleting a column in
+  // the middle turns the chart into custom peyote.
+  grouped: { axis: 'cols', custom: 'peyoteCustom' },
+  toGroups: ({ cols }) => regularGroups(1, cols),
 
   // Rows count from the top, so "low" means shifted DOWN half a bead.
   cellOffset(row, col, { cols }) {

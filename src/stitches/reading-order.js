@@ -2,9 +2,10 @@
 // TOP of the chart (row 0 = top row), but work starts at the bottom left.
 // See workRows in index.js for what each working row holds.
 
-// "Row 3", or "Rows 1 & 2" for two rows worked together.
+// "Row 3", "Rows 1 & 2" for two rows worked together, "Rows 3–5" for more.
 export function rowLabel(first, last = first) {
-  return first === last ? `Row ${first}` : `Rows ${first} & ${last}`;
+  if (first === last) return `Row ${first}`;
+  return last === first + 1 ? `Rows ${first} & ${last}` : `Rows ${first}–${last}`;
 }
 
 // Row by row, going up from the bottom.

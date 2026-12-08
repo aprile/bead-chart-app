@@ -3,6 +3,7 @@
 // bead from the next. See index.js for what each part means.
 
 import { rowLabel } from './reading-order.js';
+import { regularGroups } from './groups.js';
 
 export default {
   id: 'brick2',
@@ -19,6 +20,11 @@ export default {
 
   // Until I measure two-drop brick, it uses my brick stitch values.
   calibrationFrom: 'brick',
+
+  // Its rows as pairs (see groups.js), counted from the bottom. Adding or
+  // deleting a row in the middle turns the chart into custom brick.
+  grouped: { axis: 'rows', custom: 'brickCustom' },
+  toGroups: ({ rows }) => regularGroups(2, rows),
 
   // Pairs are counted from the BOTTOM, where work starts (rows 1 + 2 are
   // the first pair). With an odd number of rows, the top pair is a single row.

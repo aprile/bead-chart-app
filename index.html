@@ -127,6 +127,24 @@
                 <i data-lucide="x"></i> Deselect
               </button>
             </div>
+            <!-- Add a row or column next to the selection (a copy of its edge), or delete
+                 the selected rows or columns. The labels follow the sideways view. -->
+            <div class="line-buttons" id="line-buttons">
+              <span class="line-label" id="line-label-rows">Add row</span>
+              <div class="line-pair">
+                <button type="button" class="btn" data-variant="outline" data-size="sm" data-line="rows" data-side="before">Above</button>
+                <button type="button" class="btn" data-variant="outline" data-size="sm" data-line="rows" data-side="after">Below</button>
+              </div>
+              <span class="line-label" id="line-label-cols">Add column</span>
+              <div class="line-pair">
+                <button type="button" class="btn" data-variant="outline" data-size="sm" data-line="cols" data-side="before">Left</button>
+                <button type="button" class="btn" data-variant="outline" data-size="sm" data-line="cols" data-side="after">Right</button>
+              </div>
+              <div class="line-pair line-delete">
+                <button type="button" class="btn" data-variant="ghost" data-size="sm" data-delete="rows"><i data-lucide="trash-2"></i> Rows</button>
+                <button type="button" class="btn" data-variant="ghost" data-size="sm" data-delete="cols"><i data-lucide="trash-2"></i> Columns</button>
+              </div>
+            </div>
             <p id="selection-status" class="panel-hint selection-status"></p>
           </section>
 

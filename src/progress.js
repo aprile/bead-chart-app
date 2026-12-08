@@ -76,9 +76,9 @@ export function setupProgress(root, { chartView, isWorking, isActive }) {
   // The working rows, worked out again only when the stitch or size changes.
   let cached = null;
   function rowsOf(chart) {
-    const key = `${chart.stitch} ${chart.cols} ${chart.rows}`;
+    const key = `${chart.stitch} ${chart.cols} ${chart.rows} ${JSON.stringify(chart.groups ?? null)}`;
     if (cached?.key !== key) {
-      const workRows = getStitch(chart.stitch).workRows(chart.cols, chart.rows);
+      const workRows = getStitch(chart.stitch).workRows(chart.cols, chart.rows, chart);
       // For each bead, which working row it's in: rowOf[row * cols + col].
       const rowOf = new Int32Array(chart.rows * chart.cols);
       workRows.forEach((workRow, index) => {

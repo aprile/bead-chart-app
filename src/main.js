@@ -150,6 +150,11 @@ const selection = setupSelection(document.querySelector('#left-panel'), {
   // Copy/paste/delete keys only work on the chart screen, and not while working.
   isActive: () => views?.isShowing('chart') && !workMode.isWorking(),
   afterChange: () => redraw(),
+  // A row or column added or deleted: the Chart tab shows the new size (and stitch).
+  afterLinesChanged() {
+    panel.showChart(chart.getChart());
+    redraw();
+  },
 });
 
 // Draw / Work switch (top bar). Working switches painting off; anything

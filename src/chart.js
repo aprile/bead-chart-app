@@ -7,12 +7,13 @@
 //   backgroundBead,                           ← colour id every empty bead is stitched in, or null
 //   progress?: { row },                       ← working mode: the working row I'm on (see setProgress)
 //   notes?: "text",                           ← my notes about the chart (see setNotes)
+//   groups?: { sizes, firstShifted },         ← custom peyote/brick only: see stitches/groups.js
 //   createdAt, updatedAt }                    ← times in milliseconds
 // Older (v1) charts are upgraded when they're loaded: see migrate.js.
 
 import { CHART_VERSION } from './migrate.js';
 import { countBeadsOf, replaceColorIn } from './chart-colors.js';
-import { getStitch } from './stitches/index.js';
+import { getStitch, changeLines } from './stitches/index.js';
 import { shapeAt, keepsShape } from './selection.js';
 import { realSize } from './sizing.js';
 
@@ -78,11 +79,12 @@ function resetHistory() {
 // settings = { stitch, beadSize, widthMm, heightMm, cols, rows }
 export function newChart(settings, name = DEFAULT_NAME) {
   const now = Date.now();
+  const stitch = getStitch(settings.stitch);
   chart = {
     id: crypto.randomUUID(), // a long random id, unique to this chart
     version: CHART_VERSION,
     name,
-    stitch: settings.stitch,
+    stitch: stitch.custom ? stitch.plain : stitch.id, // a new chart is never custom: it has no groups yet
     beadSize: settings.beadSize,
     widthMm: settings.widthMm,
     heightMm: settings.heightMm,
@@ -155,12 +157,32 @@ export function resizeChart(settings, { growLeft = false } = {}) {
   // column 1), where the work starts. Rows and columns are added or cut at
   // the top and right. (With growLeft: anchored at the bottom right, and
   // columns are added or cut on the left.)
-  const at = resizedPosition(base, settings, growLeft);
+  // A custom stitch (peyote or brick with groups) keeps the corner exactly:
+  // its groups are changed to fit instead (added or cut at the edges).
+  const stitch = getStitch(settings.stitch);
+  const keepGroups = stitch.custom && settings.stitch === base.stitch;
+  const at = keepGroups ? keptCorner(base, settings, growLeft) : resizedPosition(base, settings, growLeft);
   const beads = emptyBeads(settings.cols, settings.rows).map((row, r) =>
     row.map((_, c) => base.beads[r - at.row]?.[c - at.col] ?? null),
   );
-  chart = { ...base, ...settings, name: chart.name, notes: chart.notes, beads };
+  const axis = stitch.grouped?.axis;
+  const groups = keepGroups
+    ? changeLines(base, axis, { type: 'resize', count: settings[axis], at: axis === 'cols' ? at.col : at.row }, { simplify: false }).groups
+    : undefined; // another stitch: no groups
+  chart = withGroups({ ...base, ...settings, name: chart.name, notes: chart.notes, beads }, groups);
   notify();
+}
+
+// The chart with these groups, or without any (a regular stitch).
+function withGroups(c, groups) {
+  const result = { ...c, groups };
+  if (!groups) delete result.groups;
+  return result;
+}
+
+// The corner that stays put when resizing: bottom left, or bottom right with growLeft.
+function keptCorner(base, settings, growLeft) {
+  return { row: settings.rows - base.rows, col: growLeft ? settings.cols - base.cols : 0 };
 }
 
 // Where the old beads go in the resized chart: the row and column (in the new
@@ -171,8 +193,7 @@ export function resizeChart(settings, { growLeft = false } = {}) {
 // shape stays the same (the same check as pasting, see selection.js),
 // choosing the move that cuts off the fewest painted beads, then the smallest move.
 function resizedPosition(base, settings, growLeft) {
-  // The corner that stays put: bottom left, or bottom right with growLeft.
-  const corner = { row: settings.rows - base.rows, col: growLeft ? settings.cols - base.cols : 0 };
+  const corner = keptCorner(base, settings, growLeft);
   const stitch = getStitch(settings.stitch);
   if (stitch !== getStitch(base.stitch)) return corner; // a different stitch can't keep the shape anyway
   const piece = { rows: base.rows, cols: base.cols, shape: shapeAt(stitch, base, 0, 0, base.rows, base.cols) };
@@ -227,6 +248,51 @@ function paintedCounter(beads) {
   return (top, left, bottom, right) => sums[bottom][right] - sums[top][right] - sums[bottom][left] + sums[top][left];
 }
 
+// ---- Adding and deleting rows or columns ----
+// One undo step each. On peyote (columns) and brick (rows) the stitch may
+// become custom, or go back to a regular one (see changeLines in stitches/index.js).
+
+export const MAX_LINES = 1000; // like the Chart tab
+
+// After the beads changed size: the stitch, groups and finished size to match.
+function afterLinesChanged(next, { stitch, groups }) {
+  const rows = next.beads.length;
+  const cols = next.beads[0].length;
+  const { realWidthMm, realHeightMm } = realSize({ ...next, stitch, rows, cols });
+  return withGroups({ ...next, stitch, rows, cols, widthMm: realWidthMm, heightMm: realHeightMm }, groups);
+}
+
+// Add a row (axis 'rows') or column ('cols') next to line `index`, as a copy
+// of it. side: 'before' (above / left of it) or 'after' (below / right).
+// Returns false if the chart is already as big as it can be.
+export function insertLine(axis, index, side) {
+  endResize();
+  if (chart[axis] >= MAX_LINES) return false;
+  saveUndoStep(copyChart(chart));
+  const at = side === 'before' ? index : index + 1; // where the new line goes
+  const lines = changeLines(chart, axis, { type: 'insert', next: index });
+  const beads = chart.beads.map((row) => [...row]);
+  if (axis === 'rows') beads.splice(at, 0, [...beads[index]]);
+  else for (const row of beads) row.splice(at, 0, row[index]);
+  chart = afterLinesChanged({ ...chart, beads }, lines);
+  notify();
+  return true;
+}
+
+// Delete lines from…to (inclusive). Returns false if that would leave none.
+export function deleteLines(axis, from, to) {
+  endResize();
+  if (to - from + 1 >= chart[axis]) return false;
+  saveUndoStep(copyChart(chart));
+  const lines = changeLines(chart, axis, { type: 'delete', from, to });
+  let beads = chart.beads.map((row) => [...row]);
+  if (axis === 'rows') beads.splice(from, to - from + 1);
+  else beads = beads.map((row) => row.filter((_, c) => c < from || c > to));
+  chart = afterLinesChanged({ ...chart, beads }, lines);
+  notify();
+  return true;
+}
+
 // ---- Colours used in the chart ----
 
 // Includes the empty beads if this colour is the background bead.
@@ -270,6 +336,14 @@ export function setAllBeads(beads) {
   const cols = beads[0].length;
   if (rows !== chart.rows || cols !== chart.cols) {
     const { realWidthMm, realHeightMm } = realSize({ ...chart, cols, rows });
+    // A custom stitch: the groups carry on (or are cut) at the far edge, the
+    // same way the photo was sampled (see groups.js).
+    const axis = getStitch(chart.stitch).grouped?.axis;
+    if (chart.groups && axis) {
+      const count = axis === 'cols' ? cols : rows;
+      const change = { type: 'resize', count, at: count - chart[axis] };
+      chart = withGroups(chart, changeLines(chart, axis, change, { simplify: false }).groups);
+    }
     chart = { ...chart, cols, rows, widthMm: realWidthMm, heightMm: realHeightMm };
   }
   chart.beads = beads.map((row) => [...row]);

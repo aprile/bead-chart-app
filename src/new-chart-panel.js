@@ -18,9 +18,15 @@ const MAX_BEADS = 1000;
 // onEditEnd() runs when you finish an edit (leave a field, pick from a list…).
 export function setupNewChartPanel(form, { onChange, onEditEnd }) {
   // One choice per stitch module (the first one is picked to start with).
-  form.querySelector('#stitch').innerHTML = STITCHES.map(
-    (stitch) => `<option value="${stitch.id}">${stitch.label}</option>`,
-  ).join('');
+  // Custom stitches are only listed for a chart that uses one (they're made
+  // by adding or deleting a row or column, not picked).
+  const stitchSelect = form.querySelector('#stitch');
+  function listStitches(current) {
+    stitchSelect.innerHTML = STITCHES.filter((stitch) => !stitch.custom || stitch.id === current)
+      .map((stitch) => `<option value="${stitch.id}">${stitch.label}</option>`)
+      .join('');
+  }
+  listStitches(null);
 
   const result = form.querySelector('#size-result');
   const fields = form.elements; // every named input, e.g. fields.width
@@ -33,13 +39,15 @@ export function setupNewChartPanel(form, { onChange, onEditEnd }) {
 
   let unit = fields.unit.value; // remembered, so a unit change can convert the numbers
 
+  // (A custom stitch is remembered as its regular one, for new charts.)
   function saveChoices() {
-    save(CHOICES_KEY, { stitch: fields.stitch.value, beadSize: fields.beadSize.value });
+    const stitch = getStitch(fields.stitch.value);
+    save(CHOICES_KEY, { stitch: stitch.custom ? stitch.plain : stitch.id, beadSize: fields.beadSize.value });
   }
 
   // Put back the saved choices, but only if they're still valid options.
   const saved = load(CHOICES_KEY);
-  if (isStitch(saved?.stitch)) fields.stitch.value = saved.stitch;
+  if (isStitch(saved?.stitch) && !getStitch(saved.stitch).custom) fields.stitch.value = saved.stitch;
   if (Object.hasOwn(BEAD_SIZES, saved?.beadSize)) fields.beadSize.value = saved.beadSize;
 
   // A length in mm, shown in the form's unit (2 decimals for cm, 1 for mm).
@@ -162,6 +170,7 @@ export function setupNewChartPanel(form, { onChange, onEditEnd }) {
     // Put a chart's settings into the form (opening a chart, undo/redo).
     // Setting .value from code doesn't fire 'input', so this won't loop.
     showChart(chart) {
+      listStitches(chart.stitch);
       fields.stitch.value = chart.stitch;
       fields.beadSize.value = chart.beadSize;
       fields.cols.value = chart.cols;

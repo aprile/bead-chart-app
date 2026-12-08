@@ -73,6 +73,17 @@ function isPositiveNumber(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
+// Custom peyote/brick groups (see stitches/groups.js).
+function isValidGroups(groups) {
+  return (
+    isObject(groups) &&
+    typeof groups.firstShifted === 'boolean' &&
+    Array.isArray(groups.sizes) &&
+    groups.sizes.length <= 1000 &&
+    groups.sizes.every((size) => Number.isInteger(size) && size > 0 && size <= 1000)
+  );
+}
+
 export function isValidChart(chart) {
   return (
     isObject(chart) &&
@@ -80,6 +91,7 @@ export function isValidChart(chart) {
     chart.version === CHART_VERSION &&
     typeof chart.name === 'string' &&
     (chart.notes === undefined || typeof chart.notes === 'string') &&
+    (chart.groups === undefined || isValidGroups(chart.groups)) &&
     isStitch(chart.stitch) &&
     (chart.backgroundBead === null || typeof chart.backgroundBead === 'string') &&
     Object.hasOwn(BEAD_SIZES, chart.beadSize) &&
